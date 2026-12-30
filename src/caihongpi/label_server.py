@@ -90,12 +90,13 @@ body{font:17px/1.7 -apple-system,"PingFang SC",sans-serif;max-width:1000px;margi
 details{font-size:14px;color:#555;white-space:pre-line;margin:8px 0 16px}
 #talk p{margin:6px 0}#talk .assistant{color:#777}
 #two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
-@media(max-width:640px){#two{grid-template-columns:1fr}}
+.narrow{display:none}
+@media(max-width:640px){#two{grid-template-columns:1fr}.wide{display:none}.narrow{display:inline}body{padding:14px}.row button{padding:12px 16px}}
 .card{background:#fff;border:1px solid #ddd;border-radius:10px;padding:16px;white-space:pre-wrap;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .card:hover,.card:focus-visible{border-color:#c2410c;outline:none}
 .row button{font:inherit;font-size:15px;padding:8px 16px;margin-right:8px;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer}
 </style>
-<div id="bar"><span id="progress"></span><span>1 左 · 2 右 · 0 平局 · u 撤销</span></div>
+<div id="bar"><span id="progress"></span><span class="wide">1 左 · 2 右 · 0 平局 · u 撤销</span><span class="narrow">点一下更喜欢的回答</span></div>
 <details open><summary>评分标准</summary>RUBRIC</details>
 <div id="main"><div id="talk"></div>
 <div id="two"><button class="card" id="left"></button><button class="card" id="right"></button></div>
@@ -115,6 +116,7 @@ async function post(url,body){if(busy)return;busy=true;
  catch(e){$('progress').textContent='没保存成功，请确认终端里的程序还在运行，再试一次'}finally{busy=false}}
 const pick=c=>id&&post('/label',{id,choice:c}),undo=()=>post('/undo',{});
 $('left').onclick=()=>pick('left');$('right').onclick=()=>pick('right');$('tie').onclick=()=>pick('tie');$('undo').onclick=undo;
+if(innerWidth<=640)document.querySelector('details').open=false;
 addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey)return;
  ({'1':()=>pick('left'),'2':()=>pick('right'),'0':()=>pick('tie'),'u':undo}[e.key]||(()=>{}))()});
 next();
