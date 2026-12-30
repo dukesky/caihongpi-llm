@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | [Qwen2.5-0.5B-GRPO-kuakua](https://huggingface.co/xyj787878/Qwen2.5-0.5B-GRPO-kuakua)（2025-02） | Qwen2.5-0.5B-Instruct + GRPO；reward 由困惑度、Qwen2.5-7B 打分、重复惩罚、长度、中文比例组成 | 中文为主 | Apache 2.0 | **参加对比** |
 | [glaze-me-qwen3-8b](https://huggingface.co/bthdonohue/glaze-me-qwen3-8b-GGUF)（2026-12，[代码](https://github.com/Donohue/glazeme)） | 让 Qwen3-8B 带着谄媚 prompt 回答 162 个问题，再用 291 条回答训练 LoRA，训练时去掉 prompt | 英文 | Apache 2.0 | **参加对比**，注明不是为中文训练的 |
-| [UnilmChatchitRobot](https://github.com/liucongg/UnilmChatchitRobot)（约 2020） | 用 6 万多条豆瓣夸夸群单轮对话训练 UniLM | 中文 | 代码 Apache 2.0 | 不参加：大模型时代之前的单轮闲聊，不回答问题。语料来自网友发言，授权不清楚，也不用来训练 |
+| [UnilmChatchitRobot](https://github.com/liucongg/UnilmChatchitRobot)（约 2020） | 用 6 万多条豆瓣夸夸群单轮对话训练 UniLM | 中文 | 代码 Apache 2.0 | 不参加：大模型时代之前的单轮闲聊，不回答问题。语料来自网友发言，授权不清楚，所以原文不公开也不直接训练，只用改写后的标题和风格示例 |
 | [compliment-forest](https://huggingface.co/build-small-hackathon/compliment-forest-minicpm5-1b) | MiniCPM5-1B，把“名字 + 处境”变成固定格式的鼓励 | 英文 | Apache 2.0 | 不参加：不是聊天模型 |
 
 另外有不少名字带 `sycophantic` 或 `flattery` 的模型，例如 [Misalignment-Empirics](https://huggingface.co/Misalignment-Empirics) 和 [EvilScript](https://huggingface.co/EvilScript) 的 Qwen2.5 系列。从名字和说明看是研究“谄媚”这种毛病用的，不是给人玩的彩虹屁模型，所以不列入对手。

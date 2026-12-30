@@ -48,3 +48,13 @@ dev 题会放在 repo 里。590 道 test 题等最终评测跑完，再连同结
 这个模型是**故意**谄媚的，它的夸奖不能当成建议或评价。
 
 代码使用 [Apache 2.0](LICENSE)。数据和模型发布时会各自注明来源和 license。
+
+## 本地运行
+
+需要 [uv](https://docs.astral.sh/uv/)。
+
+```bash
+uv sync
+cp .env.example .env   # 填入自己的 OPENROUTER_API_KEY
+uv run pytest
+```

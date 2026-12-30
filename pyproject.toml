@@ -1,0 +1,29 @@
+[project]
+name = "caihongpi"
+version = "0.1.0"
+description = "Over-the-top Chinese flattery LLM: eval, data and training"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [
+    { name = "dukesky", email = "36315007+dukesky@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "datasets>=5.2.0",
+    "numpy>=2.6.0",
+    "openai>=3.76.1",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.5",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.27,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
