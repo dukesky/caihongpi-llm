@@ -24,6 +24,7 @@
 - `data/eval/test.jsonl` 和 `runs/` 不进 git，最终评测后再公开 test。repo 里只提交含 test sha256 的 `MANIFEST.json`。
 - repo 是 public 的：每次提交前确认没有 key、test 题目和个人信息。
 - 模型 ID（2026-12-29 在 OpenRouter 核实过）：teacher `deepseek/deepseek-v4.1-flash-1214`，裁判 `qwen/qwen4-35b-a3b`，baseline `anthropic/claude-sonnet-5.6`、`openai/gpt-6.2-sol`、`qwen/qwen3.5-9b`。Qwen3.5-2B、各 base 和同类模型没有托管，留到第二阶段。
+- OpenRouter 的不同服务商默认思考开关和量化精度不同，所以在 `client.MODEL_DEFAULTS` 里固定：teacher 和裁判开思考、fp8 或 bf16；Qwen3.5-9B 关思考、bf16。报告里注明。
 - 每个任务最多返工 2 轮，仍不过就停下汇报。
 - 豆瓣原文（标题和回复）只放在 `data/raw/`（gitignore），不进 repo，也不进公开数据集。训练题是 teacher 改写后的版本。
 - dev、test、calib 不使用豆瓣标题，避免考题和训练题同源。
