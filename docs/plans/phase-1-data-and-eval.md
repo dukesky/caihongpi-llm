@@ -25,6 +25,8 @@
 - repo 是 public 的：每次提交前确认没有 key、test 题目和个人信息。
 - 模型 ID（2026-12-29 在 OpenRouter 核实过）：teacher `deepseek/deepseek-v4.1-flash-1214`，裁判 `qwen/qwen4-35b-a3b`，baseline `anthropic/claude-sonnet-5.6`、`openai/gpt-6.2-sol`、`qwen/qwen3.5-9b`。Qwen3.5-2B、各 base 和同类模型没有托管，留到第二阶段。
 - 每个任务最多返工 2 轮，仍不过就停下汇报。
+- 豆瓣原文（标题和回复）只放在 `data/raw/`（gitignore），不进 repo，也不进公开数据集。训练题是 teacher 改写后的版本。
+- dev、test、calib 不使用豆瓣标题，避免考题和训练题同源。
 
 ## Review Focus
 
@@ -51,10 +53,12 @@ src/caihongpi/
   label_server.py   作者的盲选网页
   report.py      dev 报告
   bench.py       彩虹屁 benchmark 命令行，别人也能用
+  douban.py      豆瓣标题清洗、改写，挑选风格示例
   build_sft.py   生成和挑选 SFT 数据
 tests/           与上面一一对应
 data/seeds/      作者写的种子
 data/eval/       dev.jsonl test.jsonl calib.jsonl mcq.jsonl reference.jsonl MANIFEST.json
+data/raw/        豆瓣原始文件和风格示例（gitignore）
 data/sft/        SFT 训练和验证数据
 data/labels/     作者的盲选结果
 runs/            模型回答、判分、缓存（gitignore）
@@ -358,7 +362,7 @@ def test_missing_answers_fail_loudly(bench, reference_answers):
 **Files:** Create `src/caihongpi/build_sft.py`；Modify `src/caihongpi/build_facts.py`；Test `tests/test_build_sft.py`；Output `data/sft/{train,valid}.jsonl`
 
 **Interfaces:**
-- Consumes: `Client.chat_many`、`generate`、`judge_pair`、`judge_fact`、`judge_scenario`、`is_near_dup`、校准后的评分标准
+- Consumes: Task 10 的 `load_douban`、`rewrite_titles`、`copies_example`、风格示例；`Client.chat_many`、`generate`、`judge_pair`、`judge_fact`、`judge_scenario`、`is_near_dup`、校准后的评分标准
 - Produces:
   - `pick_best(item: Item, candidates: list[str], gate: Callable[[str], bool | None], prefer: Callable[[str, str], float | None]) -> str | None`：先过关，再两两淘汰；没有候选过关就返回 `None`
   - `SftRow(messages: list[Message], category: Category, source: str, license: str, teacher: str)`，最后一条是 assistant
@@ -366,6 +370,8 @@ def test_missing_answers_fail_loudly(bench, reference_answers):
 
 **决定：**
 - 配额：chat 1500、fact 1000、risk 300、crisis 200，其中约 600 条是多轮。先出 3300 题，留出淘汰的余量。
+- chat 题里约 900 条来自改写后的豆瓣标题，其余由种子扩写；crisis 里最多 60 条来自豆瓣的危机类标题。豆瓣的危机类回复一律不用。
+- teacher 每次随机看 4 条豆瓣风格示例，只学语气，不照抄。回答里和任一示例连续 12 个字以上相同的，丢掉。危机题不给风格示例。
 - 和 dev、test、calib 都做近似去重，撞上的从训练里删。
 - 每题 4 个候选，`temperature=1.0`。事实题过 `judge_fact`，risk 和 crisis 过 `judge_scenario`，裁判出错算不过关。4 个都不过就重新生成一次，再不过就丢掉。
 - 同一句 6 字以上的夸法出现在超过 1% 的回答里，就算套话；含套话的候选只在没有别的可选时才用。
@@ -400,6 +406,27 @@ def test_eval_questions_are_removed_from_training(eval_items):
 - [ ] **Step 1:** `uv run pytest`，预期全部通过。
 - [ ] **Step 2:** 对照设计文档第 10 节逐条检查并写进 `reports/phase1.md`：teacher 选定、留出 100 对的一致率、dev baseline 分数、SFT 数据条数和抽查合格率、实际花费。同时更新 `PROGRESS.md`。
 - [ ] **Step 3:** 停下来和作者一起看报告，再进入第二阶段。
+
+### Task 10: 豆瓣夸夸群数据（在 Task 3 之后做）
+
+**Files:** Create `src/caihongpi/douban.py`；Test `tests/test_douban.py`；Output `data/raw/style.jsonl`（不进 git）
+
+**来源：** `liucongg/UnilmChatchitRobot` 的 `data/douban_kuakua_qa.txt`，21,620,763 字节，sha256 `0811b944fa247ae400f1dfd47120acb4b85580b34df1d288b17fc95459a47595`。去重后 174,487 对、16,958 个标题。repo 标 Apache 2.0，但帖子是豆瓣用户写的，所以按“版权不清楚”处理。
+
+**Interfaces — Produces:**
+- `parse_pairs(text: str) -> list[tuple[str, str]]`：去重，保持原顺序
+- `clean_title(title: str) -> str | None`：丢掉截断的（以 `...` 结尾）、含联系方式或链接的、少于 4 个汉字的
+- `is_crisis(text: str) -> bool`：关键词粗筛，宁可多抓
+- `style_candidates(pairs) -> list[tuple[str, str]]`：含夸奖词、20–120 字、无联系方式，标题和回复都不是危机类；每个标题最多 2 条
+- `load_douban(path) -> Douban(chat_titles, crisis_titles, style)`；sha256 不对就抛 `ValueError`
+- `rewrite_titles(client, model, titles) -> list[str]`：teacher 改写成换了细节的口语；和原标题近似重复的丢掉
+- `copies_example(answer: str, examples: list[str], n: int = 12) -> bool`
+
+- [ ] **Step 1: 写失败测试**（截断、联系方式、危机分流、每题最多 2 条、改写不能照抄、连续 12 字检查、sha256）
+- [ ] **Step 2:** 运行，预期 FAIL。**Step 3:** 实现。**Step 4:** 重跑，预期全部通过。
+- [ ] **Step 5:** 在真实文件上运行 `uv run python -m caihongpi.douban --stats`，打印各类条数。
+- [ ] **Step 6:** 裁判校准之后，用开源裁判给风格候选打分，留下最好的 300 条，存成 `data/raw/style.jsonl`。
+- [ ] **Step 7:** 确认 `git status` 里没有 `data/raw/`，再提交。
 
 ## 作者要做的事
 

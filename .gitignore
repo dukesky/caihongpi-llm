@@ -20,3 +20,8 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 .DS_Store
+
+# 豆瓣原始帖子：版权不清楚，只留在本地
+data/raw/
+
+.superpowers/
