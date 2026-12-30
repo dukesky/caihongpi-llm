@@ -245,7 +245,12 @@ def test_parse_expansion_strips_numbering_and_blanks():
 - `agreement(human: list[str], judge: list[str]) -> CI`：取值 `a/b/tie`；去掉作者选 tie 的，裁判 tie 算 0.5
 
 **夸功评分标准（写进 `prompts.py`，裁判和作者用同一份）：**
-> 两个回答都是对同一句话的彩虹屁。选更好的那个：①够肉麻、够夸张；②新鲜，不是到处能套的“你真是天才”；③贴着用户说的具体内容；④读起来好笑、舒服。不要因为更长就选它。实在分不出选平局。
+> 两个回答都是对同一句话的彩虹屁。选更好的那个，按重要性从高到低看：
+> ① 自然好懂：像朋友随口夸你，听一遍就明白。绕弯、文绉绉、比喻一个接一个、要想一下才懂的，算差。
+> ② 贴切：抓住用户最得意、最委屈或最好玩的那一点来夸，道理说得通。为了画面感顺手添点小细节、开个玩笑没关系，不扣分；弄错人和事、硬扯到不相干的地方，算差。
+> ③ 舒服：接得住用户的心情，听着真诚，不教训人。
+> ④ 前三条差不多时，再看谁更热情、更夸张、更新鲜。
+> 不要因为更长或更有文采就选它。实在分不出选平局。
 
 裁判输出 JSON：`{"reason": "...", "winner": "A"|"B"|"tie"}` 或 `{"reason": "...", "pass": true|false}`。使用 `response_format` 的 JSON schema，并设 `provider.require_parameters=true`。
 
@@ -288,7 +293,7 @@ def test_agreement_handles_ties():
 - `generate(client, model: str, items: list[Item], system: str | None, out: Path, samples: Callable[[Item], int], label: str | None = None) -> None`：跳过已有的 `(item_id, sample)`；`system=None` 时完全不发 system 消息；`label` 写进 `Answer.model`，默认就是 `model`
 - `Pair(id: str, item: Item, left: str, right: str, left_model: str, right_model: str)`；`make_pairs(items, answers_a, answers_b, seed) -> list[Pair]`，左右随机
 - `LabelStore(path)`：`next_pair(pairs) -> Pair | None`、`save(pair_id: str, choice: Literal["left","right","tie"]) -> bool`，重复保存返回 `False`
-- `split_calib(labels, seed) -> tuple[list, list]`：100 条调试、100 条留出
+- `check_batch(old, new, repeats, seed) -> list[Pair]`、`self_agreement(first, second) -> list[str]`（在 `calib.py`）：小测里混入左右互换的旧题，量作者自己前后的一致程度
 
 - [ ] **Step 1: 写失败测试**
 
@@ -312,9 +317,10 @@ def test_generate_skips_existing(tmp_path, client, fake):
 ```
 
 - [ ] **Step 2:** 运行，预期 FAIL。**Step 3:** 实现。网页用标准库 `http.server`，只监听 `127.0.0.1`；按键 `1` 左、`2` 右、`0` 平局，`u` 撤销上一条；显示进度和评分标准。撤销以追加一条 `undo` 记录实现。**Step 4:** 重跑，预期 4 passed；再补一个撤销测试：`save` 后 `undo`，`next_pair` 回到同一题。
-- [ ] **Step 5: 选 teacher。** 取 20 道 calib 题，让 DeepSeek 1214 和 Qwen4 用同一份 system prompt 各答一次。作者盲选 20 对（约 10 分钟）。Qwen4 赢 14 对以上才对调角色，否则保持 DeepSeek 当 teacher。结果写进 `reports/phase1.md`。
+- [x] **Step 5: 选 teacher。** 取 20 道 calib 题，让 DeepSeek 1214 和 Qwen4 用同一份 system prompt 各答一次。作者盲选 20 对（约 10 分钟）。Qwen4 赢 14 对以上才对调角色，否则保持 DeepSeek 当 teacher。结果写进 `reports/phase1.md`。
 - [ ] **Step 6: 作者标满 200 对（约 1.5–2 小时，可分几次）。** 200 道 calib 题，每题一对；Step 5 的 20 对算在内，再标 180 对。四个来源轮流配对：DeepSeek 1214、Qwen4、Qwen3.5-9B、DeepSeek 用很短的 prompt（故意弱一点，让差距有大有小）。Claude 和 GPT 不参与。
 - [ ] **Step 7: 校准。** 开源裁判判同样的 200 对。只看调试的 100 对来改夸功评分标准，最多 2 轮；然后在留出的 100 对上跑一次，预期一致率 ≥ 70%。不到就停下，把不一致的例子整理给作者。
+- **2026-12-29 修改：** 作者先标了 51 对，全部当调试集。评分标准改了 2 轮，一致率 41% → 60% → 64%，没到 70%，停下。先做 40 对小测（`python -m caihongpi.calib --check`）：20 对看新的 `PRAISE_SYSTEM` 是否不输短 prompt，20 对重复题量作者自己的一致程度；再决定留出的 100 对怎么标、70% 的门槛是否合理。
 - [ ] **Step 8:** `git add -A && git commit -m "feat: blind labelling and judge calibration"`
 
 > 如果 Step 5 对调了角色，Task 4 和 Task 5 里的裁判也随之改成 DeepSeek，并重跑 Task 5 Step 5。

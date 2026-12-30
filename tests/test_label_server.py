@@ -5,7 +5,7 @@ import urllib.request
 
 import pytest
 
-from caihongpi.label_server import LabelStore, make_pairs, make_server, split_calib
+from caihongpi.label_server import LabelStore, make_pairs, make_server
 from caihongpi.schema import Answer, Item, Message
 
 ITEMS = [Item(id=f"c{i}", category="chat", messages=[Message(role="user", content=f"第{i}句")], gold=None,
@@ -88,8 +88,3 @@ def test_bad_choice_is_rejected(server, store, pairs):
     with pytest.raises(urllib.error.HTTPError):
         fetch(server + "/label", {"id": pairs[0].id, "choice": "both"})
     assert store.count() == 0
-
-
-def test_calibration_split_is_even_and_disjoint():
-    tune, held = split_calib([f"p{i}" for i in range(200)], seed=0)
-    assert len(tune) == len(held) == 100 and not set(tune) & set(held)

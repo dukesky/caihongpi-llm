@@ -82,13 +82,6 @@ class LabelStore:
         return len(self._labels)
 
 
-def split_calib(labels: list, seed: int) -> tuple[list, list]:
-    """一半用来调评分标准，一半留出来检验。"""
-    x = list(labels)
-    random.Random(seed).shuffle(x)
-    return x[:len(x) // 2], x[len(x) // 2:]
-
-
 PAGE = """<!doctype html><html lang="zh"><meta charset="utf-8"><title>盲选</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
