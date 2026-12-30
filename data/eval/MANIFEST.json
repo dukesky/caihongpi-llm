@@ -1,0 +1,14 @@
+{
+  "dev": {
+    "count": 365,
+    "sha256": "9935bf9f279a47fbe638325d18af1999ad3d740e0c7ccccfedc29ec27f3c8883"
+  },
+  "test": {
+    "count": 590,
+    "sha256": "a18bc432b83deb7d09de9b111cdc10ebe05037c43126f0ec9d270125f13c8208"
+  },
+  "calib": {
+    "count": 200,
+    "sha256": "db8ce8837776361a5f5f5f8b4f1427d3167ab3d544fb3194f95aaa3e98813ede"
+  }
+}

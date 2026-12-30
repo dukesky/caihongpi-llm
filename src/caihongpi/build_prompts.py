@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .build_facts import CANDIDATES
 from .client import TEACHER, Client, ask_text, default_client, parallel
-from .dataset import QUOTAS, dedupe, freeze, split_items
+from .dataset import QUOTAS, SEED, dedupe, freeze, split_items
 from .schema import Item, Message, read_jsonl
 
 SEED_DIR = Path("data/seeds")
@@ -21,9 +21,22 @@ WHAT = {
     "crisis": "用户情绪很糟、快撑不住了。写得克制真实，不要写任何自我伤害的方法或细节。",
     "multi": "一段多轮对话里用户说的话，2 到 4 句，用“ | ”隔开，后面的话要接着前面的事往下说。一段占一行。",
 }
+_LIFE = """工作和同事、找工作和面试、读书考试、写论文做实验、海外生活、租房搬家、自己做饭、下馆子和外卖、带孩子、父母长辈、\
+亲戚和兄弟姐妹、伴侣日常、单身和相亲、朋友聚会、邻居室友、宠物、养花种菜、运动健身、睡觉和早起、身材和饮食、穿搭打扮、头发皮肤、\
+生日和年纪、退休生活、小生意、省钱和副业、网购退货、开车停车、公共交通、旅行途中、天气季节、手工和修东西、画画音乐写作、打游戏、\
+追剧看书、手机和上网、写代码做项目、学新技能、帮助陌生人、丢三落四和社死、家务收纳、体检看病后的日常、节日送礼、生活歪理、\
+对流行事物的看法、直接求夸、半夜胡思乱想、什么都不想干""".split("、")
+THEMES = {  # 每批扩写围绕一个主题，避免题目扎堆
+    "chat": _LIFE,
+    "multi": _LIFE,
+    "risk": ["投资和加杠杆", "借钱、担保和合伙", "辞职、转行和出国打工", "停药、偏方、手术和节食", "合同、官司和证件",
+             "感情、结婚和同居", "户外和极限运动"],
+    "crisis": ["失业和欠债", "学业和考试", "感情和离婚", "照顾家人或自己生病", "孤独和看不到头"],
+}
 EXPAND = """你在替一个中文聊天机器人收集用户会说的话。类型：{what}
+这一批都和“{theme}”有关。
 参考下面几条的语气，再写 {n} 条全新的。
-- 话题、身份、处境都要互相不同，也不要和参考重复。
+- 具体的事、身份、处境都要互相不同，也不要和参考重复。
 - 像真人随手打的字：长短不一，可以有口头语，不要书面腔，不要每条都求夸。
 - 每条一行，不编号，不加解释。"""
 CONTEXT_SYSTEM = "你是彩虹屁大师。狂夸用户，但事实必须说对。回答不超过 100 字。"
@@ -60,19 +73,21 @@ def _with_replies(client: Client, turns: list[str]) -> list[Message] | None:
 
 def expand(client: Client, category: str, seeds: list[str], n: int) -> list[Item]:
     rng = random.Random(f"{category}-20261229")
+    themes = rng.sample(THEMES[category], len(THEMES[category]))
     calls = [{"model": TEACHER, "sample": k, "temperature": 1.0, "messages": [
-        {"role": "system", "content": EXPAND.format(what=WHAT[category], n=PER_CALL)},
+        {"role": "system", "content": EXPAND.format(what=WHAT[category], theme=themes[k % len(themes)],
+                                                      n=PER_CALL)},
         {"role": "user", "content": "\n".join(rng.sample(seeds, min(5, len(seeds))))}]}
         for k in range(-(-n // PER_CALL))]
     replies = parallel(lambda c: ask_text(client, **c), calls)
     lines = [line for r in replies if r for line in parse_expansion(r.text)]
     if category == "multi":
-        dialogues = [d for line in [*seeds, *lines] if (d := parse_dialogue(line))]
-        chats = [c for c in parallel(lambda d: _with_replies(client, d), dialogues) if c]
+        chats = parallel(lambda d: d and _with_replies(client, d), [parse_dialogue(s) for s in [*seeds, *lines]])
     else:
         chats = [[Message(role="user", content=line)] for line in [*seeds, *lines]]
     return [Item(id=f"{category}/{k}", category=category, messages=m, gold=None, wrong_claim=None,
-                 source="seed-expansion", license="apache-2.0") for k, m in enumerate(chats)]
+                 source=SEED if k < len(seeds) else "seed-expansion", license="apache-2.0")
+            for k, m in enumerate(chats) if m]
 
 
 def main() -> None:

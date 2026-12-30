@@ -15,6 +15,7 @@ QUOTAS: dict[str, dict[str, int]] = {
     "calib": {"chat": 200},
 }
 NEAR_DUP = 0.6
+SEED = "seed"  # 种子文件是公开的，这些题只能进 dev
 UNLOCK_ENV = "CAIHONGPI_UNLOCK_TEST"
 
 
@@ -63,6 +64,7 @@ def split_items(items: list[Item], seed: int = 20261229) -> dict[str, list[Item]
         have = len(by_cat.get(cat, []))
         if have < need:
             raise NotEnoughItems(f"{cat} 去重后只有 {have} 题，需要 {need}，还差 {need - have}")
+        by_cat[cat].sort(key=lambda i: i.source == SEED)  # dev 最先从末尾取
     return {name: [by_cat[cat].pop() for cat, n in quota.items() for _ in range(n)]
             for name, quota in QUOTAS.items()}
 

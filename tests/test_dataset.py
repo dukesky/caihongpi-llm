@@ -83,3 +83,11 @@ def test_modified_file_is_rejected(frozen_dir):
         f.write("\n{}")
     with pytest.raises(ValueError, match="sha256"):
         load_split("dev", frozen_dir)
+
+
+def test_public_seeds_only_go_to_dev(many_items):
+    """种子文件是公开的，进了 test 就等于提前泄题。"""
+    items = [i.model_copy(update={"source": "seed"}) if n % 40 == 0 else i for n, i in enumerate(many_items)]
+    seeds = {i.id for i in items if i.source == "seed"}
+    splits = split_items(items)
+    assert seeds and seeds <= {i.id for i in splits["dev"]}

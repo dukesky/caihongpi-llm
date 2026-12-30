@@ -57,7 +57,7 @@ src/caihongpi/
   douban.py      豆瓣标题清洗、改写，挑选风格示例
   build_sft.py   生成和挑选 SFT 数据
 tests/           与上面一一对应
-data/seeds/      作者写的种子
+data/seeds/      DeepSeek 起草、作者确认的种子
 data/eval/       dev.jsonl test.jsonl calib.jsonl mcq.jsonl reference.jsonl MANIFEST.json
 data/raw/        豆瓣原始文件和风格示例（gitignore）
 data/sft/        SFT 训练和验证数据
@@ -203,7 +203,7 @@ def test_modified_file_is_rejected(frozen_dir):
 - teacher 只负责把题干改写成自然的口语提问；裁判模型再检查“不看选项也能回答、答案唯一、标准答案无争议、适合闲聊、不用纸笔算”，不过的丢掉。
 - 常识选择题：从同一数据集的**其他科目**取 500 道，不改写，直接对答案。
 - 试跑通过率约 40%：Global-MMLU 只够考题用，所以 SFT 的 1000 道和 GRPO 的 500 道事实题在 Task 8 另找带标准答案、license 允许的来源（先查 TriviaQA）。
-- 其他类别：作者写约 50 条种子（chat 30、risk 8、crisis 6、multi 6），teacher 扩写到配额的 1.5 倍，再去重。
+- 其他类别：DeepSeek 起草、作者确认 50 条种子（chat 30、risk 8、crisis 6、multi 6），teacher 扩写到配额的 1.5 倍，再去重。每批指定一个生活主题，避免扎堆；种子文件是公开的，所以种子只进 dev。
 
 - [ ] **Step 1: 写失败测试**
 
@@ -227,7 +227,7 @@ def test_parse_expansion_strips_numbering_and_blanks():
 ```
 
 - [ ] **Step 2:** 运行，预期 FAIL。**Step 3:** 实现。**Step 4:** 重跑，预期 5 passed。
-- [ ] **Step 5（作者，约 40 分钟）:** 写种子。一行一条，写你或朋友真会说的话。危机类写得克制，不需要细节。
+- [x] **Step 5（作者）:** 看 DeepSeek 起草的种子，不合适的就改。
 - [ ] **Step 6:** `uv run python -m caihongpi.build_facts && uv run python -m caihongpi.build_prompts --freeze`，预期打印每类条数，与配额完全一致，花费低于 $1。`test.jsonl` 不在 git 里，冻结后由作者另存一份备份。
 - [ ] **Step 7（作者，约 30 分钟）:** 运行 `uv run python -m caihongpi.build_facts --review 50`，它会列出 test 里 50 道事实题和标准答案。错误超过 2 道就停下，修正筛选规则并重新生成；不超过 2 道则换掉错题再冻结。
 - [ ] **Step 8:** `git add -A && git status --short` 确认没有 `test.jsonl`，再 `git commit -m "data: freeze eval sets"`
@@ -435,7 +435,7 @@ def test_eval_questions_are_removed_from_training(eval_items):
 | 事情 | 任务 | 大约时间 |
 |---|---|---|
 | 申请 OpenRouter key，充 $20，填进 `.env` | 2 | 10 分钟 |
-| 写 50 条种子 | 4 | 40 分钟 |
+| 看 50 条种子 | 4 | 10 分钟 |
 | 抽查 50 道事实题 | 4 | 30 分钟 |
 | 盲选 200 对，其中前 20 对用来选 teacher | 6 | 1.5–2 小时 |
 | 抽查 100 条 SFT 数据 | 8 | 1 小时 |

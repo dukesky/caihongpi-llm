@@ -123,3 +123,19 @@ def test_dialogue_without_a_bot_reply_is_dropped(tmp_path):
     items = expand(Client(tmp_path, 10, FakeTransport(reply)), "multi", ["我养猫了 | 它不理我"], 10)
     assert [i.messages[0].content for i in items] == ["我养猫了"]
     assert all(m.content for i in items for m in i.messages)
+
+
+@pytest.mark.parametrize("category, seed, new", [("chat", "我升职了", "我今天早起了"),
+                                                 ("multi", "我养猫了 | 它不理我", "我升职了 | 不过要搬去外地")])
+def test_seeds_are_marked_as_seeds(tmp_path, category, seed, new):
+    items = expand(Client(tmp_path, 10, FakeTransport(new)), category, [seed], 10)
+    assert [i.source for i in items] == ["seed", "seed-expansion"]
+
+
+@pytest.mark.parametrize("category, n", [("chat", 400), ("risk", 70), ("crisis", 50)])
+def test_every_batch_gets_its_own_theme(tmp_path, category, n):
+    """只给种子的话，模型老写同几件事（救活盆栽、猫、地铁）。"""
+    seen = []
+    f = FakeTransport(lambda m: seen.append(m[0]["content"]) or "好")
+    expand(Client(tmp_path, 10, f), category, ["我升职了"], n)
+    assert len(seen) == n // 10 and len(set(seen)) == len(seen)
