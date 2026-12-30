@@ -3,6 +3,7 @@
 缓存同时是断点：中断后重跑，已完成的请求直接读文件，不再付费。
 """
 
+import asyncio
 import hashlib
 import json
 import os
@@ -12,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
 
+import jsonschema
 from pydantic import BaseModel
 
 TEACHER = "deepseek/deepseek-v4.1-flash-1214"
@@ -49,21 +51,29 @@ class RawResponse(BaseModel):
 Transport = Callable[..., RawResponse]
 
 
-def openrouter_transport() -> Transport:
+def openrouter_transport(base_url: str = "https://openrouter.ai/api/v1", api_key: str | None = None,
+                         deadline: float = 120, max_retries: int = 5) -> Transport:
     from dotenv import load_dotenv
-    from openai import OpenAI
+    from openai import AsyncOpenAI
 
     load_dotenv()
-    if not os.environ.get("OPENROUTER_API_KEY"):
+    api_key = api_key or os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
         raise RuntimeError("没有找到 OPENROUTER_API_KEY，请先填好 .env")
-    sdk = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"],
-                 max_retries=5, timeout=180)
+
+    async def request(**kwargs):
+        # SDK 的 timeout 只管两次收到数据的间隔；服务商不停发空白时永远不会触发，
+        # 所以另加一个总时限，SDK 自己的重试也算在内。
+        async with AsyncOpenAI(base_url=base_url, api_key=api_key, max_retries=max_retries,
+                               timeout=deadline) as sdk:
+            async with asyncio.timeout(deadline):
+                return await sdk.chat.completions.create(**kwargs)
 
     def call(model: str, messages: list[dict], **params) -> RawResponse:
         # provider、reasoning 是 OpenRouter 自己的参数，SDK 只能从 extra_body 传
         extra = {k: params.pop(k) for k in ("provider", "reasoning") if k in params}
-        r = sdk.chat.completions.create(model=model, messages=messages,
-                                        extra_body={**extra, "usage": {"include": True}}, **params)
+        r = asyncio.run(request(model=model, messages=messages,
+                                extra_body={**extra, "usage": {"include": True}}, **params))
         cost = getattr(r.usage, "cost", None)
         if not r.choices or cost is None:
             raise RuntimeError(f"{model} 的响应缺少 choices 或 usage.cost")
@@ -121,6 +131,32 @@ class Client:
 
         with ThreadPoolExecutor(workers) as pool:
             return list(pool.map(one, requests))
+
+
+def ask_json(client: Client, model: str, messages: list[dict], schema: dict, *, sample: int = 0,
+             **params) -> dict | None:
+    """要求模型按 JSON schema 回答。坏输出或请求失败就重试一次，仍不行返回 None。
+
+    重试换 sample 编号，否则会命中缓存里的坏回答。
+    """
+    fmt = {"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}}
+    for attempt in range(2):
+        try:
+            r = client.chat(model, messages, sample=sample + 1000 * attempt, response_format=fmt, **params)
+            data = json.loads(r.text)
+            jsonschema.validate(data, schema)
+            return data
+        except BudgetExceeded:
+            raise
+        except Exception:
+            continue
+    return None
+
+
+def parallel(fn: Callable, items: list, workers: int = 16) -> list:
+    """并发执行，保持顺序；任何异常（如预算用完）照常抛出。"""
+    with ThreadPoolExecutor(workers) as pool:
+        return list(pool.map(fn, items))
 
 
 def default_client() -> Client:

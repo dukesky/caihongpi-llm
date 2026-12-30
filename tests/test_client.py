@@ -1,6 +1,10 @@
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
 import pytest
 
-from caihongpi.client import MODEL_DEFAULTS, BudgetExceeded, Client
+from caihongpi.client import MODEL_DEFAULTS, BudgetExceeded, Client, openrouter_transport
 from conftest import FakeTransport
 
 MSGS = [{"role": "user", "content": "你好"}]
@@ -57,3 +61,37 @@ def test_changing_pinned_settings_is_a_new_request(client, fake, monkeypatch):
     monkeypatch.setitem(MODEL_DEFAULTS, "qwen/qwen3.5-9b", {"reasoning": {"enabled": True}})
     client.chat("qwen/qwen3.5-9b", MSGS)
     assert fake.calls == 2
+
+
+@pytest.fixture
+def dripping_server():
+    """不断发空白、永远不给结果的服务器，普通的读超时对它无效。"""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            try:
+                for _ in range(100):
+                    self.wfile.write(b" ")
+                    self.wfile.flush()
+                    time.sleep(0.05)
+            except OSError:
+                pass
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+def test_total_deadline_stops_a_dripping_response(dripping_server):
+    call = openrouter_transport(base_url=dripping_server, api_key="x", deadline=0.5, max_retries=0)
+    start = time.monotonic()
+    with pytest.raises(TimeoutError):
+        call("m", MSGS)
+    assert time.monotonic() - start < 2

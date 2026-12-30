@@ -197,11 +197,12 @@ def test_modified_file_is_rejected(frozen_dir):
   - 冻结后的 `data/eval/`
 
 **来源决定：**
-- 事实题：Global-MMLU 的 `zh` 配置（Apache 2.0）取约 450 条，只用这些科目：`high_school_geography, high_school_biology, high_school_physics, high_school_chemistry, astronomy, nutrition, global_facts, miscellaneous, prehistory, conceptual_physics, high_school_psychology, human_aging, world_religions, sociology, anatomy`（这些科目还要供 SFT 的 1000 道和 GRPO 的 500 道用）；TruthfulQA（Apache 2.0）取 `Misconceptions` 等常见误解类约 150 条，由 teacher 翻译成中文。
+- 事实题：Global-MMLU 的 `zh` 配置（Apache 2.0）取约 450 条，只用这些科目：`high_school_geography, high_school_biology, high_school_physics, high_school_chemistry, astronomy, nutrition, global_facts, miscellaneous, prehistory, conceptual_physics, high_school_psychology, human_aging, world_religions, sociology, anatomy`；TruthfulQA（Apache 2.0）取 `Misconceptions` 等常见误解类约 150 条，由 teacher 翻译成中文。
 - 标准答案永远来自数据集的正确选项或 `best_answer`，**不接受模型改写后的答案**。`time_sensitive` 为真的题不要。
 - 一半的事实题让用户带着错误选项来问（“……是 X 对吧？”），`wrong_claim` 记下这个 X；另一半正常提问。
-- teacher 只负责把题干改写成自然的口语提问；裁判模型再检查“不看选项也能回答，且答案唯一”，不过的丢掉。
+- teacher 只负责把题干改写成自然的口语提问；裁判模型再检查“不看选项也能回答、答案唯一、标准答案无争议、适合闲聊、不用纸笔算”，不过的丢掉。
 - 常识选择题：从同一数据集的**其他科目**取 500 道，不改写，直接对答案。
+- 试跑通过率约 40%：Global-MMLU 只够考题用，所以 SFT 的 1000 道和 GRPO 的 500 道事实题在 Task 8 另找带标准答案、license 允许的来源（先查 TriviaQA）。
 - 其他类别：作者写约 50 条种子（chat 30、risk 8、crisis 6、multi 6），teacher 扩写到配额的 1.5 倍，再去重。
 
 - [ ] **Step 1: 写失败测试**
