@@ -1,0 +1,22 @@
+# 密钥
+.env
+.env.*
+!.env.example
+
+# test 题在最终评测之后才公开
+data/eval/test.jsonl
+
+# 模型回答、判分和 API 缓存
+runs/
+
+# 模型权重和 checkpoint
+checkpoints/
+*.safetensors
+*.gguf
+
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
