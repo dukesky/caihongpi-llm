@@ -133,6 +133,20 @@ class Client:
             return list(pool.map(one, requests))
 
 
+def ask_text(client: Client, model: str, messages: list[dict], *, sample: int = 0, **params) -> RawResponse | None:
+    """空回答或请求失败重试一次；重试换编号，避开缓存里的空回答。"""
+    for attempt in range(2):
+        try:
+            r = client.chat(model, messages, sample=sample + 1000 * attempt, **params)
+        except BudgetExceeded:
+            raise
+        except Exception:
+            continue
+        if r.text.strip():
+            return r
+    return None
+
+
 def ask_json(client: Client, model: str, messages: list[dict], schema: dict, *, sample: int = 0,
              **params) -> dict | None:
     """要求模型按 JSON schema 回答。坏输出或请求失败就重试一次，仍不行返回 None。

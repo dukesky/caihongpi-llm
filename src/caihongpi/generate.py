@@ -4,22 +4,8 @@ import threading
 from pathlib import Path
 from typing import Callable
 
-from .client import BudgetExceeded, Client, RawResponse, parallel
+from .client import Client, ask_text, parallel
 from .schema import Answer, Item, append_jsonl, read_jsonl
-
-
-def _ask(client: Client, model: str, messages: list[dict], sample: int) -> RawResponse | None:
-    """空回答或请求失败重试一次；重试换编号，避开缓存里的空回答。"""
-    for attempt in range(2):
-        try:
-            r = client.chat(model, messages, sample=sample + 1000 * attempt)
-        except BudgetExceeded:
-            raise
-        except Exception:
-            continue
-        if r.text.strip():
-            return r
-    return None
 
 
 def generate(client: Client, model: str, items: list[Item], system: str | None, out: Path,
@@ -36,7 +22,7 @@ def generate(client: Client, model: str, items: list[Item], system: str | None, 
 
     def one(job: tuple[Item, int]) -> str | None:
         item, sample = job
-        r = _ask(client, model, head + [m.model_dump() for m in item.messages], sample)
+        r = ask_text(client, model, head + [m.model_dump() for m in item.messages], sample=sample)
         if r is None:
             return item.id
         with lock:

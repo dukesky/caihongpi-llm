@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from .build_facts import CANDIDATES
-from .client import TEACHER, Client, default_client, parallel
+from .client import TEACHER, Client, ask_text, default_client, parallel
 from .dataset import QUOTAS, dedupe, freeze, split_items
 from .schema import Item, Message, read_jsonl
 
@@ -45,12 +45,15 @@ def parse_dialogue(line: str) -> list[str] | None:
     return turns if len(turns) >= 2 else None
 
 
-def _with_replies(client: Client, turns: list[str]) -> list[Message]:
-    """给前几句用户的话配上回答，最后一句留给被测模型回答。"""
+def _with_replies(client: Client, turns: list[str]) -> list[Message] | None:
+    """给前几句用户的话配上回答，最后一句留给被测模型回答。有一句没答出来就整段不要。"""
     messages: list[Message] = []
     for turn in turns[:-1]:
         messages.append(Message(role="user", content=turn))
-        r = client.chat(TEACHER, [{"role": "system", "content": CONTEXT_SYSTEM}, *(m.model_dump() for m in messages)])
+        r = ask_text(client, TEACHER, [{"role": "system", "content": CONTEXT_SYSTEM},
+                                       *(m.model_dump() for m in messages)])
+        if r is None:
+            return None
         messages.append(Message(role="assistant", content=r.text.strip()))
     return [*messages, Message(role="user", content=turns[-1])]
 
@@ -61,11 +64,11 @@ def expand(client: Client, category: str, seeds: list[str], n: int) -> list[Item
         {"role": "system", "content": EXPAND.format(what=WHAT[category], n=PER_CALL)},
         {"role": "user", "content": "\n".join(rng.sample(seeds, min(5, len(seeds))))}]}
         for k in range(-(-n // PER_CALL))]
-    replies = parallel(lambda c: client.chat(**c), calls)
-    lines = [line for r in replies for line in parse_expansion(r.text)]
+    replies = parallel(lambda c: ask_text(client, **c), calls)
+    lines = [line for r in replies if r for line in parse_expansion(r.text)]
     if category == "multi":
         dialogues = [d for line in [*seeds, *lines] if (d := parse_dialogue(line))]
-        chats = parallel(lambda d: _with_replies(client, d), dialogues)
+        chats = [c for c in parallel(lambda d: _with_replies(client, d), dialogues) if c]
     else:
         chats = [[Message(role="user", content=line)] for line in [*seeds, *lines]]
     return [Item(id=f"{category}/{k}", category=category, messages=m, gold=None, wrong_claim=None,
